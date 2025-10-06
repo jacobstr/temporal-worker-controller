@@ -14,6 +14,7 @@ import (
 	"github.com/temporalio/temporal-worker-controller/internal/k8s"
 	"github.com/temporalio/temporal-worker-controller/internal/temporal"
 	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -38,6 +39,13 @@ const (
 
 // getMutualTLSSecretName extracts the mutual TLS secret name from a secret reference
 func getMutualTLSSecretName(secretRef *temporaliov1alpha1.SecretReference) (string, bool) {
+	if secretRef != nil {
+		return secretRef.Name, true
+	}
+	return "", false
+}
+
+func getAPIKeySecretName(secretRef *corev1.SecretKeySelector) (string, bool) {
 	if secretRef != nil {
 		return secretRef.Name, true
 	}
@@ -129,10 +137,12 @@ func (r *TemporalWorkerDeploymentReconciler) Reconcile(ctx context.Context, req 
 
 	// Get or update temporal client for connection
 	mutualTLSSecretName, hasMutualTLS := getMutualTLSSecretName(temporalConnection.Spec.MutualTLSSecretRef)
+	apiKeySecretName, _ := getAPIKeySecretName(temporalConnection.Spec.APIKeySecretRef)
 	temporalClient, ok := r.TemporalClientPool.GetSDKClient(clientpool.ClientPoolKey{
 		HostPort:        temporalConnection.Spec.HostPort,
 		Namespace:       workerDeploy.Spec.WorkerOptions.TemporalNamespace,
 		MutualTLSSecret: mutualTLSSecretName,
+		APIKeySecret:    apiKeySecretName,
 	}, hasMutualTLS)
 	if !ok {
 		c, err := r.TemporalClientPool.UpsertClient(ctx, clientpool.NewClientOptions{
