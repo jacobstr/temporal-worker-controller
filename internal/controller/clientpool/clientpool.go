@@ -151,6 +151,11 @@ func (cp *ClientPool) UpsertClient(ctx context.Context, opts NewClientOptions) (
 		}
 
 		clientOpts.Credentials = sdkclient.NewAPIKeyStaticCredentials(apiKey)
+
+		// API key authentication still requires TLS for the connection
+		if clientOpts.ConnectionOptions.TLS == nil {
+			clientOpts.ConnectionOptions.TLS = &tls.Config{}
+		}
 	}
 
 	c, err := sdkclient.Dial(clientOpts)
