@@ -137,7 +137,19 @@ func (r *TemporalWorkerDeploymentReconciler) Reconcile(ctx context.Context, req 
 
 	// Get or update temporal client for connection
 	mutualTLSSecretName, hasMutualTLS := getMutualTLSSecretName(temporalConnection.Spec.MutualTLSSecretRef)
-	apiKeySecretName, _ := getAPIKeySecretName(temporalConnection.Spec.APIKeySecretRef)
+	apiKeySecretName, hasAPIKeySecret := getAPIKeySecretName(temporalConnection.Spec.APIKeySecretRef)
+
+	// Log which authentication method is being used
+	if hasMutualTLS && hasAPIKeySecret {
+		l.Info("Using both mutual TLS and API key authentication", "mutualTLSSecret", mutualTLSSecretName, "apiKeySecret", apiKeySecretName)
+	} else if hasMutualTLS {
+		l.Info("Using mutual TLS authentication", "mutualTLSSecret", mutualTLSSecretName)
+	} else if hasAPIKeySecret {
+		l.Info("Using API key authentication", "apiKeySecret", apiKeySecretName)
+	} else {
+		l.Info("Using no authentication (insecure connection)")
+	}
+
 	temporalClient, ok := r.TemporalClientPool.GetSDKClient(clientpool.ClientPoolKey{
 		HostPort:        temporalConnection.Spec.HostPort,
 		Namespace:       workerDeploy.Spec.WorkerOptions.TemporalNamespace,
