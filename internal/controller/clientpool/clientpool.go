@@ -163,8 +163,14 @@ func (cp *ClientPool) UpsertClient(ctx context.Context, opts NewClientOptions) (
 		return nil, err
 	}
 
-	if _, err := c.CheckHealth(context.Background(), &sdkclient.CheckHealthRequest{}); err != nil {
-		panic(err)
+	// Skip health check for API key authentication as it may require different permissions
+	if opts.Spec.APIKeySecretRef != nil {
+		cp.logger.Info("Skipping health check for API key authentication")
+	} else {
+		cp.logger.Info("Performing health check for non-API key authentication")
+		if _, err := c.CheckHealth(ctx, &sdkclient.CheckHealthRequest{}); err != nil {
+			panic(err)
+		}
 	}
 
 	cp.mux.Lock()
